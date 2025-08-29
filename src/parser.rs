@@ -6,25 +6,25 @@ use crate::errors::Error;
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Token {
-    Alias,         // ready
-    AllCols,       // ready
-    ColIdx,        // ready
-    ColStr,        // ready
-    Colon,         // ready
-    Dummy,         // ready
-    ExcludeColIdx, // ready
-    ExcludeColStr, // ready
-    FidIdx,        // ready
-    FidStr,        // ready
-    File,          // ready
-    IidIdx,        // ready
-    IidStr,        // ready
-    NoFid,         // ready
-    NoHeader,      // ready
-    PoundSign,     // ready
-    Semicolon,     // ready
-    Str(String),   // ready
-    Uint(usize),   // ready
+    Alias,
+    AllCols,
+    ColIdx,
+    ColStr,
+    Colon,
+    Dummy,
+    ExcludeColIdx,
+    ExcludeColStr,
+    FidIdx,
+    FidStr,
+    File,
+    IidIdx,
+    IidStr,
+    NoFid,
+    NoHeader,
+    PoundSign,
+    Semicolon,
+    Str(String),
+    Uint(usize),
 }
 
 struct Lexer<'a> {
@@ -242,11 +242,6 @@ impl<'a> Lexer<'a> {
                                     s.push(ch);
                                     self.advance();
                                 } else {
-                                    // # The current char is a separator.
-                                    // Should not advance. Let the next
-                                    // loop handle it.
-                                    //
-                                    // self.advance();
                                     break;
                                 }
                             }
@@ -754,45 +749,6 @@ impl<'a> Parser<'a> {
                     self.expect(&Token::Semicolon)?;
                     self.advance();
 
-                    // selection_spec_cell
-                    //     .set(SelectionSpec::All { to_dummy })
-                    //     .map_err(|selection_spec| {
-                    //         let mut s = String::new();
-                    //         match selection_spec {
-                    //             SelectionSpec::All { to_dummy } => {
-                    //                 s = String::from("all-cols");
-                    //                 if to_dummy {
-                    //                     s.push_str("#dummy");
-                    //                 }
-                    //             }
-                    //             SelectionSpec::Cols(selectcol_vec) => {
-                    //                 for select_col in selectcol_vec {
-                    //                     match select_col.spec {
-                    //                         ColumnSpec::Index(idx) => {
-                    //                             s.push_str(&format!("col-idx:{idx}"));
-                    //                         }
-                    //                         ColumnSpec::Str(str) => {
-                    //                             s.push_str(&format!("col-str:{str}"));
-                    //                         }
-                    //                     }
-                    //                     if select_col.to_dummy {
-                    //                         s.push_str("#dummy");
-                    //                     }
-                    //                     if let Some(alias) = select_col.alias {
-                    //                         s.push_str(&format!("#alias:{alias}"));
-                    //                     }
-                    //                     s.push_str(";");
-                    //                 }
-                    //             }
-                    //         }
-                    //         Error::DuplicateError {
-                    //             existing: s.clone(),
-                    //             new: {
-                    //                 s.push_str("all-cols;");
-                    //                 s
-                    //             },
-                    //         }
-                    //     })?;
                     match selection_spec_option {
                         Some(selection_spec) => {
                             let mut s = String::new();
