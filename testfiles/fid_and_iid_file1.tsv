@@ -1,0 +1,5 @@
+FID	IID	Age	Sex	Ethnicity	Weight	Height	High Blood Pressure	Low Blood Pressure
+family_1	person_1	25	female	white	75.64	168.4	153	115
+family_1	person_2	8	male	mixed	22.3	104	110	74
+family_2	person_1	86	female	chinese	56.2	165	120	89
+family_2	person_3	35	female	chinese	53.2	166	90	60
