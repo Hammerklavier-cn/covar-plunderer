@@ -3,7 +3,7 @@ use thiserror::Error;
 use crate::parser::Token;
 
 #[derive(Debug, Error)]
-pub enum Error {
+pub enum PlundererError {
     #[error("Regex pattern '{pattern}' failed to match '{target}'")]
     RegexFailedError { pattern: String, target: String },
 
@@ -18,4 +18,10 @@ pub enum Error {
 
     #[error("Not implemented")]
     NotImplementedError,
+
+    #[error("File not found: {0}")]
+    FileNotFoundError(String),
+
+    #[error("Column not found: {0}")]
+    ColumnNotFoundError(String),
 }
