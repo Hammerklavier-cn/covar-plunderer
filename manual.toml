@@ -1,0 +1,24 @@
+[input_complex]
+about = "Manual for `--input-file` parameter"
+manual = """
+The `--input-file` parameter accepts multiple files and operations separated by double semicolons (`;;`) \
+or each following an `--input-file` parameter. The syntax can be described more explicitly using the following format:
+
+file:<input_file>;          # Required.
+no-header;                  # Optional. Add this flag if the file has no header line.
+fid-idx:0;|fid-str:FID;|no-fid;         # Optional. If not provided, defaults to fid-idx:0.
+iid-idx:0;|iid-str:IID;                 # Optional. If not provided, defaults to iid-idx:0
+                                          if fid is also missing, or otherwise iid-idx:1.
+(col-idx:2|col-str:Sex)#dummy#alias:<name>;|all-cols#dummy; # Require at least one column selection.
+                                                If a `#dummy` modifier is used, the column will be
+                                                transformed to columns of dummy values. If
+                                                a `#alias` modifier is used, the column name will
+                                                be set to <name>. `#alias` should be used after `#dummy`.
+exclude-col-idx:3|exclude-col-str:Age;           # Exclude a column by index or name.
+
+Note that the last semicolon is _required_. If the file has no header line, you cannot select any columns by a string.
+
+Examples:
+
+- `file:my-table.csv;no-fid;all-cols;`: Header line is present; FID is missing; IID default to index 0; select all columns.
+"""
