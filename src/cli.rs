@@ -1,12 +1,8 @@
 use std::sync::OnceLock;
 
 use clap::{Parser, Subcommand};
-use serde;
-use toml;
 
 use super::manual::*;
-
-static MANUAL_STR: &str = include_str!("../manual.toml");
 
 #[derive(Parser, Debug)]
 pub struct Args {
