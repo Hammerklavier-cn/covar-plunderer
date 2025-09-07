@@ -1,6 +1,6 @@
 use std::{cell::OnceCell, str::Chars};
 
-use crate::errors::Error;
+use crate::errors::PlundererError;
 
 // Lexer
 
@@ -27,7 +27,7 @@ pub(crate) enum Token {
     Uint(usize),
 }
 
-struct Lexer<'a> {
+pub(crate) struct Lexer<'a> {
     chars: Chars<'a>,
     current: Option<char>,
 }
@@ -35,7 +35,7 @@ struct Lexer<'a> {
 impl<'a> Lexer<'a> {
     const SEP_CHARS: &'static [char] = &[';', ':', '#', ' ', '\t'];
 
-    fn new(input: &'a str) -> Self {
+    pub(super) fn new(input: &'a str) -> Self {
         let mut lexer = Lexer {
             chars: input.chars(),
             current: None,
@@ -138,7 +138,7 @@ impl<'a> Lexer<'a> {
         s
     }
 
-    fn tokenize(&mut self) -> Vec<Token> {
+    pub(crate) fn tokenize(&mut self) -> Vec<Token> {
         let mut tokens: Vec<Token> = Vec::new();
         while let Some(ch) = self.current {
             match ch {
@@ -259,56 +259,16 @@ impl<'a> Lexer<'a> {
 
 // Parser
 
-#[derive(Debug, PartialEq)]
-struct FileSpec {
-    filename: String,
-    has_header: bool,
-    fid_spec: FidSpec,
-    iid_spec: IidSpec,
-    selections: SelectionSpec,
-    exclusions: Vec<ColumnSpec>,
-}
+use super::file::{ColumnSpec, FidSpec, FileSpec, IidSpec, SelectCol, SelectionSpec};
 
 #[derive(Debug, Clone, PartialEq)]
-enum FidSpec {
-    Index(usize),
-    Str(String),
-    Missing,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-enum IidSpec {
-    Index(usize),
-    Str(String),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-enum SelectionSpec {
-    All { to_dummy: bool },
-    Cols(Vec<SelectCol>),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-struct SelectCol {
-    spec: ColumnSpec,
-    to_dummy: bool,
-    alias: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-enum ColumnSpec {
-    Index(usize),
-    Str(String),
-}
-
-#[derive(Debug, Clone, PartialEq)]
-struct Parser<'a> {
+pub(super) struct Parser<'a> {
     tokens: &'a [Token],
     position: usize,
 }
 
 impl<'a> Parser<'a> {
-    fn new(tokens: &'a [Token]) -> Self {
+    pub(super) fn new(tokens: &'a [Token]) -> Self {
         Self {
             tokens,
             position: 0,
@@ -323,62 +283,62 @@ impl<'a> Parser<'a> {
         self.position += 1;
     }
 
-    fn expect_deprecated(&mut self, expect: &Token) -> Result<(), Error> {
+    fn expect_deprecated(&mut self, expect: &Token) -> Result<(), PlundererError> {
         match self.current() {
             Some(token) if token == expect => Ok(()),
-            Some(token) => Err(Error::SyntaxError {
+            Some(token) => Err(PlundererError::SyntaxError {
                 expected: vec![expect.clone()],
                 found: token.clone(),
             }),
-            None => Err(Error::SyntaxEofError {
+            None => Err(PlundererError::SyntaxEofError {
                 expected: vec![expect.clone()],
             }),
         }
     }
 
-    fn expect(&self, expected: &Token) -> Result<(), Error> {
+    fn expect(&self, expected: &Token) -> Result<(), PlundererError> {
         match self.current() {
             Some(token) if std::mem::discriminant(token) == std::mem::discriminant(expected) => {
                 Ok(())
             }
-            Some(found) => Err(Error::SyntaxError {
+            Some(found) => Err(PlundererError::SyntaxError {
                 expected: vec![expected.clone()],
                 found: found.clone(),
             }),
-            None => Err(Error::SyntaxEofError {
+            None => Err(PlundererError::SyntaxEofError {
                 expected: vec![expected.clone()],
             }),
         }
     }
 
-    fn expect_string(&self) -> Result<String, Error> {
+    fn expect_string(&self) -> Result<String, PlundererError> {
         match self.current() {
             Some(Token::Str(value)) => Ok(value.clone()),
             Some(Token::Uint(value)) => Ok(value.to_string()),
-            Some(token) => Err(Error::SyntaxError {
+            Some(token) => Err(PlundererError::SyntaxError {
                 expected: vec![Token::Str("".to_string())],
                 found: token.clone(),
             }),
-            None => Err(Error::SyntaxEofError {
+            None => Err(PlundererError::SyntaxEofError {
                 expected: vec![Token::Str("".to_string())],
             }),
         }
     }
 
-    fn expect_uint(&self) -> Result<usize, Error> {
+    fn expect_uint(&self) -> Result<usize, PlundererError> {
         match self.current() {
             Some(Token::Uint(value)) => Ok(*value),
-            Some(token) => Err(Error::SyntaxError {
+            Some(token) => Err(PlundererError::SyntaxError {
                 expected: vec![Token::Uint(0)],
                 found: token.clone(),
             }),
-            None => Err(Error::SyntaxEofError {
+            None => Err(PlundererError::SyntaxEofError {
                 expected: vec![Token::Uint(0)],
             }),
         }
     }
 
-    fn parse_file_spec(&mut self) -> Result<FileSpec, Error> {
+    pub(super) fn parse_file_spec(&mut self) -> Result<FileSpec, PlundererError> {
         let has_header: bool;
         let fid_spec_cell: OnceCell<FidSpec> = OnceCell::new();
         let iid_spec_cell: OnceCell<IidSpec> = OnceCell::new();
@@ -429,7 +389,7 @@ impl<'a> Parser<'a> {
                     }
                     self.expect(&Token::Semicolon)?;
 
-                    return Err(Error::DuplicateError {
+                    return Err(PlundererError::DuplicateError {
                         existing: {
                             let mut s = format!("file:{file_path}");
                             if !has_header {
@@ -457,7 +417,7 @@ impl<'a> Parser<'a> {
                     self.advance();
                     fid_spec_cell
                         .set(FidSpec::Index(fid_idx))
-                        .map_err(|fid_spec| Error::DuplicateError {
+                        .map_err(|fid_spec| PlundererError::DuplicateError {
                             existing: format!("{:?}", fid_spec),
                             new: format!("fid-idx:{}", fid_idx),
                         })?;
@@ -472,7 +432,7 @@ impl<'a> Parser<'a> {
                     self.advance();
                     fid_spec_cell
                         .set(FidSpec::Str(fid_str.clone()))
-                        .map_err(|fid_spec| Error::DuplicateError {
+                        .map_err(|fid_spec| PlundererError::DuplicateError {
                             existing: format!("{:?}", fid_spec),
                             new: format!("fid-str:{fid_str}"),
                         })?;
@@ -482,7 +442,7 @@ impl<'a> Parser<'a> {
                     self.expect(&Token::Semicolon)?;
                     self.advance();
                     fid_spec_cell.set(FidSpec::Missing).map_err(|fid_spec| {
-                        Error::DuplicateError {
+                        PlundererError::DuplicateError {
                             existing: format!("{:?}", fid_spec),
                             new: format!("no-fid"),
                         }
@@ -499,7 +459,7 @@ impl<'a> Parser<'a> {
                     self.advance();
                     iid_spec_cell
                         .set(IidSpec::Index(iid_idx))
-                        .map_err(|iid_spec| Error::DuplicateError {
+                        .map_err(|iid_spec| PlundererError::DuplicateError {
                             existing: format!("{:?}", iid_spec),
                             new: format!("iid-idx:{iid_idx}"),
                         })?;
@@ -514,7 +474,7 @@ impl<'a> Parser<'a> {
                     self.advance();
                     iid_spec_cell
                         .set(IidSpec::Str(iid_str.clone()))
-                        .map_err(|iid_spec| Error::DuplicateError {
+                        .map_err(|iid_spec| PlundererError::DuplicateError {
                             existing: format!("{iid_spec:?}"),
                             new: format!("iid-str:{iid_str}"),
                         })?;
@@ -531,13 +491,13 @@ impl<'a> Parser<'a> {
 
                     while self.expect(&Token::PoundSign).is_ok() {
                         self.advance();
-                        match self.current().ok_or(Error::SyntaxEofError {
+                        match self.current().ok_or(PlundererError::SyntaxEofError {
                             expected: vec![Token::Dummy, Token::Alias],
                         })? {
                             Token::Dummy => {
                                 self.advance();
                                 to_dummy_cell.set(true).map_err(|to_dummy| {
-                                    Error::DuplicateError {
+                                    PlundererError::DuplicateError {
                                         existing: {
                                             let mut s = format!("col-idx:{col_idx}");
                                             if to_dummy {
@@ -575,7 +535,7 @@ impl<'a> Parser<'a> {
                                     }
                                     s.push_str(&format!("#alias:{alias}"));
 
-                                    Error::DuplicateError {
+                                    PlundererError::DuplicateError {
                                         existing: s.clone(),
                                         new: {
                                             s.push_str(&format!("#alias:{alias_str}"));
@@ -585,7 +545,7 @@ impl<'a> Parser<'a> {
                                 })?;
                             }
                             _ => {
-                                return Err(Error::SyntaxError {
+                                return Err(PlundererError::SyntaxError {
                                     expected: vec![Token::Alias, Token::Dummy],
                                     found: self.current().unwrap().clone(),
                                 });
@@ -607,7 +567,7 @@ impl<'a> Parser<'a> {
                         }
                         Some(selection_spec) => match selection_spec {
                             SelectionSpec::All { to_dummy } => {
-                                return Err(Error::DuplicateError {
+                                return Err(PlundererError::DuplicateError {
                                     existing: {
                                         let mut s = "all-cols".to_string();
                                         if *to_dummy {
@@ -645,7 +605,7 @@ impl<'a> Parser<'a> {
 
                     while self.expect(&Token::PoundSign).is_ok() {
                         self.advance();
-                        match self.current().ok_or(Error::SyntaxEofError {
+                        match self.current().ok_or(PlundererError::SyntaxEofError {
                             expected: vec![Token::Dummy, Token::Alias],
                         })? {
                             Token::Dummy => {
@@ -658,7 +618,7 @@ impl<'a> Parser<'a> {
                                     if let Some(alias) = alias_cell.get() {
                                         s.push_str(&format!("#alias:{alias}"));
                                     }
-                                    Error::DuplicateError {
+                                    PlundererError::DuplicateError {
                                         existing: s.clone(),
                                         new: {
                                             s.push_str("#dummy");
@@ -679,7 +639,7 @@ impl<'a> Parser<'a> {
                                         s.push_str("#dummy");
                                     }
                                     s.push_str(&format!("#alias:{alias}"));
-                                    Error::DuplicateError {
+                                    PlundererError::DuplicateError {
                                         existing: s.clone(),
                                         new: {
                                             s.push_str(&format!("#alias:{alias_str}"));
@@ -689,7 +649,7 @@ impl<'a> Parser<'a> {
                                 })?;
                             }
                             _ => {
-                                return Err(Error::SyntaxError {
+                                return Err(PlundererError::SyntaxError {
                                     expected: vec![Token::Alias, Token::Dummy],
                                     found: self.current().unwrap().clone(),
                                 });
@@ -711,7 +671,7 @@ impl<'a> Parser<'a> {
                         }
                         Some(selection_spec) => match selection_spec {
                             SelectionSpec::All { to_dummy } => {
-                                return Err(Error::DuplicateError {
+                                return Err(PlundererError::DuplicateError {
                                     existing: {
                                         let mut s = "all-cols".to_string();
                                         if *to_dummy {
@@ -779,7 +739,7 @@ impl<'a> Parser<'a> {
                                     }
                                 }
                             }
-                            return Err(Error::DuplicateError {
+                            return Err(PlundererError::DuplicateError {
                                 existing: s.clone(),
                                 new: {
                                     s.push_str("all-cols;");
@@ -815,7 +775,7 @@ impl<'a> Parser<'a> {
                 }
                 _ => {
                     println!("Error on position {}", self.position);
-                    return Err(Error::SyntaxError {
+                    return Err(PlundererError::SyntaxError {
                         expected: vec![
                             Token::File,
                             Token::FidIdx,
@@ -836,7 +796,7 @@ impl<'a> Parser<'a> {
         }
 
         return Ok(FileSpec {
-            filename: file_path,
+            file_path: file_path,
             has_header: has_header,
             fid_spec: fid_spec_cell.get_or_init(|| FidSpec::Index(0)).clone(),
             iid_spec: iid_spec_cell
@@ -1218,7 +1178,7 @@ mod parser_tests {
         ];
 
         let expected_file_spec = FileSpec {
-            filename: "path/to/foo.txt".to_string(),
+            file_path: "path/to/foo.txt".to_string(),
             has_header: true,
             fid_spec: FidSpec::Index(0),
             iid_spec: IidSpec::Index(1),
@@ -1256,7 +1216,7 @@ mod parser_tests {
         ];
 
         let expected_file_spec = FileSpec {
-            filename: "path/to/foo.txt".to_string(),
+            file_path: "path/to/foo.txt".to_string(),
             has_header: true,
             fid_spec: FidSpec::Index(0),
             iid_spec: IidSpec::Index(1),
@@ -1282,7 +1242,7 @@ mod parser_tests {
         ];
 
         let expected_file_spec = FileSpec {
-            filename: "path/to/foo.txt".to_string(),
+            file_path: "path/to/foo.txt".to_string(),
             has_header: true,
             fid_spec: FidSpec::Index(0),
             iid_spec: IidSpec::Index(5),
@@ -1340,7 +1300,7 @@ mod parser_tests {
         ];
 
         let expected_file_spec = FileSpec {
-            filename: "path/to/foo.txt".to_string(),
+            file_path: "path/to/foo.txt".to_string(),
             has_header: false,
             fid_spec: FidSpec::Str("FID".to_string()),
             iid_spec: IidSpec::Index(5),
