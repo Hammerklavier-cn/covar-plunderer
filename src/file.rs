@@ -254,15 +254,21 @@ impl FileSpec {
         };
 
         let mut all_dfs_vec = Vec::new();
-        if let Some(ref fid) = fid_col_header {
-            let fid_df = source_df.select(vec![fid]).unwrap();
-            all_dfs_vec.push(fid_df);
+        if let Some(fid_idx) = fid_col_idx {
+            let mut fid_df = source_columns[fid_idx].clone();
+            fid_df.rename("FID".into());
+            all_dfs_vec.push(fid_df.into_frame());
         } else {
             // Copy iid column to fid
-            let fid_col = source_columns[iid_col_idx].clone().into_frame();
-            all_dfs_vec.push(fid_col);
+            let mut fid_col = source_columns[iid_col_idx].clone();
+            fid_col.rename("FID".into());
+            all_dfs_vec.push(fid_col.into_frame());
         }
-        all_dfs_vec.push(source_df.select(vec![&iid_col_header]).unwrap());
+        all_dfs_vec.push({
+            let mut iid_df = source_columns[iid_col_idx].clone();
+            iid_df.rename("IID".into());
+            iid_df.into_frame()
+        });
         all_dfs_vec.push(covar_only_df);
 
         let res = concat_df_horizontal(&all_dfs_vec, true)?;
