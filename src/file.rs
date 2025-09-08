@@ -91,6 +91,7 @@ impl FileSpec {
                 "Null".into(),
                 "null".into(),
             ])))
+            .with_infer_schema_length(None)
             .finish()?;
 
         let source_df = lf.collect()?;
