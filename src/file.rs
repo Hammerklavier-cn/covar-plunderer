@@ -7,7 +7,8 @@ use polars::functions::concat_df_horizontal;
 #[allow(unused_imports)]
 use polars::prelude::col;
 use polars::prelude::{
-    DataFrameOps, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, PlPath, ToDummies,
+    DataFrameOps, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, NullValues, PlPath,
+    PlSmallStr, ToDummies,
 };
 
 use crate::parser::Parser;
@@ -78,6 +79,18 @@ impl FileSpec {
             .with_has_header(self.has_header)
             .with_separator(b'\t')
             .with_rechunk(true)
+            .with_null_values(Some(NullValues::AllColumns(vec![
+                "NAN".into(),
+                "NaN".into(),
+                "Nan".into(),
+                "nan".into(),
+                "NA".into(),
+                "Na".into(),
+                "na".into(),
+                "NULL".into(),
+                "Null".into(),
+                "null".into(),
+            ])))
             .finish()?;
 
         let source_df = lf.collect()?;
