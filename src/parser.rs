@@ -33,7 +33,7 @@ pub(crate) struct Lexer<'a> {
 }
 
 impl<'a> Lexer<'a> {
-    const SEP_CHARS: &'static [char] = &[';', ':', '#', ' ', '\t'];
+    const SEP_CHARS: &'static [char] = &[';', ':', '#', '\t'];
 
     pub(super) fn new(input: &'a str) -> Self {
         let mut lexer = Lexer {
@@ -79,6 +79,7 @@ impl<'a> Lexer<'a> {
     }
 
     /// `n` is the total amount of chars in the output String.
+    #[allow(dead_code)]
     fn peek_with_current(&self, n: usize) -> String {
         let mut result = String::new();
 
@@ -124,6 +125,7 @@ impl<'a> Lexer<'a> {
         num_str.parse::<usize>().unwrap()
     }
 
+    #[allow(dead_code)]
     fn parse_string(&mut self) -> String {
         let mut s = String::new();
         while let Some(ch) = self.current {
@@ -281,19 +283,6 @@ impl<'a> Parser<'a> {
 
     fn advance(&mut self) {
         self.position += 1;
-    }
-
-    fn expect_deprecated(&mut self, expect: &Token) -> Result<(), PlundererError> {
-        match self.current() {
-            Some(token) if token == expect => Ok(()),
-            Some(token) => Err(PlundererError::SyntaxError {
-                expected: vec![expect.clone()],
-                found: token.clone(),
-            }),
-            None => Err(PlundererError::SyntaxEofError {
-                expected: vec![expect.clone()],
-            }),
-        }
     }
 
     fn expect(&self, expected: &Token) -> Result<(), PlundererError> {
