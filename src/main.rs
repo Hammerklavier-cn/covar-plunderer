@@ -48,7 +48,7 @@ fn main() -> anyhow::Result<()> {
             .with_context(|| format!("Failed to parse file spec: {}", input_complex_str))?;
 
         let lf = file_spec
-            .read_to_lazyframe()
+            .lazy_read_to_lazyframe()
             .with_context(|| format!("Failed to read file: {}", file_spec.file_path))?;
 
         if let Some(ref mut res_lf) = res_lf {
