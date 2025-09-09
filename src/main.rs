@@ -1,6 +1,11 @@
+use anyhow::{Context, anyhow};
 use clap::Parser;
 use cli::Action;
-use std::{io::Write, process::exit};
+use polars::{
+    io::SerWriter,
+    prelude::{CsvWriter, JoinArgs, JoinType, LazyFrame, col},
+};
+use std::{fs::File, io::Write, process::exit};
 
 mod cli;
 mod errors;
@@ -8,7 +13,7 @@ mod file;
 mod manual;
 mod parser;
 
-fn main() {
+fn main() -> anyhow::Result<()> {
     let args = cli::Args::parse();
 
     if args.verbose {
@@ -35,4 +40,49 @@ fn main() {
 
         exit(0);
     }
+
+    // Parse cli parameters
+    let mut res_lf: Option<LazyFrame> = None;
+    for input_complex_str in &args.input_complex {
+        let file_spec = file::FileSpec::from_str(input_complex_str)
+            .with_context(|| format!("Failed to parse file spec: {}", input_complex_str))?;
+
+        let lf = file_spec
+            .read_to_lazyframe()
+            .with_context(|| format!("Failed to read file: {}", file_spec.file_path))?;
+
+        if let Some(ref mut res_lf) = res_lf {
+            *res_lf = res_lf.clone().join(
+                lf,
+                [col("FID"), col("IID")],
+                [col("FID"), col("IID")],
+                JoinArgs::new(JoinType::Inner),
+            );
+        } else {
+            res_lf = Some(lf);
+        }
+    }
+
+    println!("{:?}", res_lf.clone().unwrap().collect());
+
+    let writer: Box<dyn Write>;
+
+    match args.output_file {
+        Some(output_file) => {
+            writer = Box::new(File::create(output_file)?);
+        }
+        None => {
+            writer = Box::new(std::io::stdout());
+        }
+    }
+
+    let mut csv_writer = CsvWriter::new(writer)
+        .with_separator(b'\t')
+        .include_header(true);
+
+    csv_writer
+        .finish(&mut res_lf.unwrap().collect().unwrap())
+        .with_context(|| anyhow!("Failed to write result."))?;
+
+    Ok(())
 }
