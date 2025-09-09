@@ -1,5 +1,3 @@
-use std::sync::OnceLock;
-
 use clap::{Parser, Subcommand};
 
 use super::manual::*;
@@ -45,12 +43,10 @@ pub enum ManualList {
     InputComplex,
 }
 
-static INPUT_COMPLEX_MANUAL: OnceLock<&str> = OnceLock::new();
-
 impl ManualList {
     pub fn display_manual(&self) -> &str {
         match self {
-            Self::InputComplex => INPUT_COMPLEX_MANUAL.get_or_init(|| &MANUAL.input_complex.manual),
+            Self::InputComplex => &MANUAL.input_complex.manual,
         }
     }
 }
