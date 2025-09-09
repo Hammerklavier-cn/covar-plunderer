@@ -213,7 +213,13 @@ impl FileSpec {
                             }
                         }
                         ColumnSpec::Str(ref s) => {
-                            let idx = source_headers_map.get(s).unwrap().clone();
+                            let idx = source_headers_map
+                                .get(s)
+                                .with_context(|| {
+                                    anyhow!("Failed to get {s} from {source_headers_map:?}")
+                                })
+                                .unwrap()
+                                .clone();
                             if exclude_indices.contains(&idx) {
                                 None
                             } else {
