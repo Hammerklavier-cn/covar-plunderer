@@ -64,7 +64,9 @@ fn main() -> anyhow::Result<()> {
         }
     }
 
-    log::debug!("Final result: {:?}", res_lf.clone().unwrap().collect());
+    let mut res_df = res_lf.clone().unwrap().collect()?;
+
+    log::debug!("Final result: {:?}", res_df);
 
     let writer: Box<dyn Write>;
 
@@ -84,7 +86,7 @@ fn main() -> anyhow::Result<()> {
     log::debug!("Writing result to CSV...");
 
     csv_writer
-        .finish(&mut res_lf.unwrap().collect().unwrap())
+        .finish(&mut res_df)
         .with_context(|| anyhow!("Failed to write result."))?;
 
     log::debug!("Done.");
