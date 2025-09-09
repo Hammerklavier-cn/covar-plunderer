@@ -250,6 +250,10 @@ impl FileSpec {
         if let Some(ref fid) = fid_col_header {
             let fid_df = source_df.select(vec![fid]).unwrap();
             all_dfs_vec.push(fid_df);
+        } else {
+            // Copy iid column to fid
+            let fid_col = source_columns[iid_col_idx].clone().into_frame();
+            all_dfs_vec.push(fid_col);
         }
         all_dfs_vec.push(source_df.select(vec![&iid_col_header]).unwrap());
         all_dfs_vec.push(covar_only_df);
