@@ -422,4 +422,44 @@ mod file_tests {
 
         let _res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
     }
+
+    #[test]
+    fn test_fid_and_iid_file_with_selections_to_dummy() {
+        let file_spec = FileSpec {
+            file_path: FID_AND_IID_FILE.to_string(),
+            has_header: true,
+            fid_spec: FidSpec::Index(0),
+            iid_spec: IidSpec::Index(1),
+            selections: SelectionSpec::Cols(vec![
+                SelectCol {
+                    spec: ColumnSpec::Index(4), // Ethnicity
+                    alias: None,
+                    to_dummy: true,
+                },
+                SelectCol {
+                    spec: ColumnSpec::Str(String::from("Height")), // Index 6
+                    alias: None,
+                    to_dummy: true,
+                },
+            ]),
+            exclusions: Vec::new(),
+        };
+
+        let res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
+
+        let expected_df = concat_df_horizontal(
+            &[
+                FID_AND_IID_FILE_DF.select(["FID", "IID"]).unwrap(),
+                FID_AND_IID_FILE_DF
+                    .select(["Ethnicity", "Height"])
+                    .unwrap()
+                    .to_dummies(Some("_"), true, false)
+                    .unwrap(),
+            ],
+            true,
+        )
+        .unwrap();
+
+        assert_eq!(expected_df, res_df)
+    }
 }
