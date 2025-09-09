@@ -95,6 +95,7 @@ impl FileSpec {
         // };
 
         // Establish a LazyFrame
+        log::debug!("Creating lazy csv reader...");
         let mut source_lf = LazyCsvReader::new(PlPath::from_str(&self.file_path))
             .with_has_header(self.has_header)
             .with_separator(b'\t')
@@ -111,15 +112,18 @@ impl FileSpec {
                 "Null".into(),
                 "null".into(),
             ])))
-            .with_infer_schema_length(None)
+            .with_infer_schema_length(Some(10_000))
             .finish()?;
 
+        log::debug!("Getting schema...");
         let source_schema = source_lf.collect_schema()?;
         let mut source_headers_map: HashMap<String, usize> = HashMap::new();
 
         for (index, header_name) in source_schema.iter_names().enumerate() {
             source_headers_map.insert(header_name.to_string(), index);
         }
+        log::trace!("columns are: {:?}", source_headers_map);
+        log::debug!("Schema got.");
         let columns_count = source_schema.len();
         assert_eq!(columns_count, source_headers_map.len());
 
@@ -172,6 +176,7 @@ impl FileSpec {
 
         let covar_only_lf: LazyFrame = match self.selections {
             SelectionSpec::All { to_dummy } => {
+                log::debug!("Select all columns of {}", path.display());
                 let mut lf = source_lf.clone().select({
                     let mut exprs = Vec::new();
                     for i in 0..source_headers_map.len() {
@@ -193,6 +198,7 @@ impl FileSpec {
                     exprs
                 });
                 if to_dummy {
+                    log::debug!("Converting all columns to dummy variables");
                     lf = lf
                         .collect()
                         .unwrap()
@@ -207,6 +213,7 @@ impl FileSpec {
             SelectionSpec::Cols(ref select_col_vec) => {
                 let mut covar_dfs: Vec<LazyFrame> = Vec::new();
                 for select_col in select_col_vec {
+                    log::debug!("Select column {:?}", select_col);
                     match &select_col.spec {
                         ColumnSpec::Index(idx) => {
                             if exclusions_set.contains(&idx) {
@@ -218,6 +225,7 @@ impl FileSpec {
                                 };
                                 let this_col_lf = source_lf.clone().select(exprs);
                                 if select_col.to_dummy {
+                                    log::debug!("Convert this column to dummy");
                                     covar_dfs.push(
                                         this_col_lf
                                             .collect()
@@ -248,6 +256,7 @@ impl FileSpec {
                                 };
                                 let this_col_lf = source_lf.clone().select(exprs);
                                 if select_col.to_dummy {
+                                    log::debug!("Convert this column to dummy");
                                     covar_dfs.push(
                                         this_col_lf
                                             .collect()
@@ -263,6 +272,7 @@ impl FileSpec {
                         }
                     }
                 }
+                log::debug!("Concatenating covariate dataframes...");
                 concat_lf_horizontal(covar_dfs, UnionArgs::default())?
             }
         };

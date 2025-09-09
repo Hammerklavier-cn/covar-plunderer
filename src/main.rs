@@ -47,6 +47,7 @@ fn main() -> anyhow::Result<()> {
         let file_spec = file::FileSpec::from_str(input_complex_str)
             .with_context(|| format!("Failed to parse file spec: {}", input_complex_str))?;
 
+        log::debug!("Parsing file: {}", file_spec.file_path);
         let lf = file_spec
             .lazy_read_to_lazyframe()
             .with_context(|| format!("Failed to read file: {}", file_spec.file_path))?;
@@ -63,7 +64,7 @@ fn main() -> anyhow::Result<()> {
         }
     }
 
-    println!("{:?}", res_lf.clone().unwrap().collect());
+    log::debug!("Final result: {:?}", res_lf.clone().unwrap().collect());
 
     let writer: Box<dyn Write>;
 
@@ -80,9 +81,12 @@ fn main() -> anyhow::Result<()> {
         .with_separator(b'\t')
         .include_header(true);
 
+    log::debug!("Writing result to CSV...");
+
     csv_writer
         .finish(&mut res_lf.unwrap().collect().unwrap())
         .with_context(|| anyhow!("Failed to write result."))?;
 
+    log::debug!("Done.");
     Ok(())
 }
