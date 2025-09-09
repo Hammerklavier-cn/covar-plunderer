@@ -112,7 +112,7 @@ impl FileSpec {
                 "Null".into(),
                 "null".into(),
             ])))
-            .with_infer_schema_length(Some(10_000))
+            .with_infer_schema_length(None) // Though slow, but necessary for accurate schema inference
             .finish()?;
 
         log::debug!("Getting schema...");
