@@ -1,14 +1,17 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::fs::File;
+use std::io::BufRead;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
-use anyhow::{Context, anyhow};
+use anyhow::{Context, anyhow, bail};
 use polars::frame::DataFrame;
 use polars::functions::concat_df_horizontal;
 #[allow(unused_imports)]
 use polars::prelude::col;
 use polars::prelude::{
-    DataFrameOps, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, NullValues, PlPath,
-    PlSmallStr, ToDummies,
+    DataFrameOps, Expr, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, NullValues, PlPath,
+    PlSmallStr, ToDummies, UnionArgs, concat_lf_horizontal, nth,
 };
 
 use crate::parser::Parser;
@@ -67,6 +70,246 @@ impl FileSpec {
         let tokens = Lexer::new(s.as_ref()).tokenize();
         Self::from_tokens(&tokens)
     }
+
+    pub(super) fn lazy_read_to_lazyframe(&self) -> Result<LazyFrame, anyhow::Error> {
+        // check file existence
+        let path = Path::new(&self.file_path);
+        if !path.exists() {
+            return Err(PlundererError::FileNotFoundError(self.file_path.clone()).into());
+        }
+
+        if !path.exists() {
+            return Err(PlundererError::FileNotFoundError(self.file_path.clone()).into());
+        }
+
+        // Read the first line of the file to get the header
+        // let mut file_reader = File::open(path)
+        //     .with_context(|| anyhow!("Failed to create a reader for {}", path.display()))?;
+
+        // let source_headers:  = {
+        //     let mut first_line = String::new();
+        //     std::io::BufReader::new(&mut file_reader)
+        //         .read_line(&mut first_line)
+        //         .with_context(|| anyhow!("Failed to read first line of {}", path.display()))?;
+        //     first_line
+        // };
+
+        // Establish a LazyFrame
+        let mut source_lf = LazyCsvReader::new(PlPath::from_str(&self.file_path))
+            .with_has_header(self.has_header)
+            .with_separator(b'\t')
+            .with_rechunk(true)
+            .with_null_values(Some(NullValues::AllColumns(vec![
+                "NAN".into(),
+                "NaN".into(),
+                "Nan".into(),
+                "nan".into(),
+                "NA".into(),
+                "Na".into(),
+                "na".into(),
+                "NULL".into(),
+                "Null".into(),
+                "null".into(),
+            ])))
+            .with_infer_schema_length(None)
+            .finish()?;
+
+        let source_schema = source_lf.collect_schema()?;
+        let mut source_headers_map: HashMap<String, usize> = HashMap::new();
+
+        for (index, header_name) in source_schema.iter_names().enumerate() {
+            source_headers_map.insert(header_name.to_string(), index);
+        }
+        let columns_count = source_schema.len();
+        assert_eq!(columns_count, source_headers_map.len());
+
+        let fid_col_idx: Option<usize>;
+        let iid_col_idx: usize;
+
+        match self.fid_spec {
+            FidSpec::Missing => {
+                fid_col_idx = None;
+            }
+            FidSpec::Index(idx) => {
+                fid_col_idx = Some(idx);
+            }
+            FidSpec::Str(ref s) => {
+                if let Some(idx) = source_headers_map.get(s) {
+                    fid_col_idx = Some(*idx);
+                } else {
+                    return Err(PlundererError::ColumnNotFoundError(s.to_string()).into());
+                }
+            }
+        }
+        match self.iid_spec {
+            IidSpec::Index(idx) => {
+                iid_col_idx = idx;
+            }
+            IidSpec::Str(ref s) => {
+                if let Some(idx) = source_headers_map.get(s) {
+                    iid_col_idx = *idx;
+                } else {
+                    return Err(PlundererError::ColumnNotFoundError(s.to_string()).into());
+                }
+            }
+        }
+
+        let mut exclusions_set: HashSet<usize> = HashSet::new();
+        for exclusion in &self.exclusions {
+            match exclusion {
+                ColumnSpec::Index(idx) => {
+                    exclusions_set.insert(*idx);
+                }
+                ColumnSpec::Str(s) => {
+                    if let Some(idx) = source_headers_map.get(s) {
+                        exclusions_set.insert(*idx);
+                    } else {
+                        return Err(PlundererError::ColumnNotFoundError(s.to_string()).into());
+                    }
+                }
+            }
+        }
+
+        let covar_only_lf: LazyFrame = match self.selections {
+            SelectionSpec::All { to_dummy } => {
+                let mut lf = source_lf.clone().select({
+                    let mut exprs = Vec::new();
+                    for i in 0..source_headers_map.len() {
+                        let is_fid = match fid_col_idx {
+                            Some(idx) => {
+                                if i == idx {
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            None => false,
+                        };
+                        let is_iid = { i == iid_col_idx };
+                        if !is_fid && !is_iid && !exclusions_set.contains(&i) {
+                            exprs.push(nth(i as i64).as_expr())
+                        }
+                    }
+                    exprs
+                });
+                if to_dummy {
+                    lf = lf
+                        .collect()
+                        .unwrap()
+                        .to_dummies(Some("_"), true, false)
+                        .with_context(|| {
+                            anyhow!("Failed to convert all columns to dummy variables.")
+                        })?
+                        .lazy();
+                };
+                lf
+            }
+            SelectionSpec::Cols(ref select_col_vec) => {
+                let mut covar_dfs: Vec<LazyFrame> = Vec::new();
+                for select_col in select_col_vec {
+                    match &select_col.spec {
+                        ColumnSpec::Index(idx) => {
+                            if exclusions_set.contains(&idx) {
+                                continue;
+                            } else {
+                                let exprs = match select_col.alias {
+                                    Some(ref alias) => [nth(*idx as i64).as_expr().alias(alias)],
+                                    None => [nth(*idx as i64).as_expr()],
+                                };
+                                let this_col_lf = source_lf.clone().select(exprs);
+                                if select_col.to_dummy {
+                                    covar_dfs.push(
+                                        this_col_lf
+                                            .collect()
+                                            .unwrap()
+                                            .to_dummies(Some("_"), true, false)
+                                            .unwrap()
+                                            .lazy(),
+                                    );
+                                } else {
+                                    covar_dfs.push(this_col_lf);
+                                }
+                            }
+                        }
+                        ColumnSpec::Str(s) => {
+                            let idx = source_headers_map
+                                .get(s)
+                                .with_context(|| {
+                                    anyhow!("Failed to get {s} from {source_headers_map:?}")
+                                })
+                                .unwrap()
+                                .clone();
+                            if exclusions_set.contains(&idx) {
+                                continue;
+                            } else {
+                                let exprs = match select_col.alias {
+                                    Some(ref alias) => [nth(idx as i64).as_expr().alias(alias)],
+                                    None => [nth(idx as i64).as_expr()],
+                                };
+                                let this_col_lf = source_lf.clone().select(exprs);
+                                if select_col.to_dummy {
+                                    covar_dfs.push(
+                                        this_col_lf
+                                            .collect()
+                                            .unwrap()
+                                            .to_dummies(Some("_"), true, false)
+                                            .unwrap()
+                                            .lazy(),
+                                    );
+                                } else {
+                                    covar_dfs.push(this_col_lf);
+                                }
+                            }
+                        }
+                    }
+                }
+                concat_lf_horizontal(covar_dfs, UnionArgs::default())?
+            }
+        };
+
+        let fid_lf = match fid_col_idx {
+            Some(idx) => source_lf
+                .clone()
+                .select([nth(idx as i64).as_expr().alias("FID")]),
+            None => source_lf
+                .clone()
+                .select([nth(iid_col_idx as i64).as_expr().alias("FID")]),
+        };
+        let iid_lf = source_lf
+            .clone()
+            .select([nth(iid_col_idx as i64).as_expr().alias("IID")]);
+
+        let res = concat_lf_horizontal(&[fid_lf, iid_lf, covar_only_lf], UnionArgs::default())?;
+
+        Ok(res)
+        // bail!("Not implemented!")
+    }
+
+    // fn selections_to_exprs(
+    //     &self,
+    //     source_headers_map: &HashMap<String, usize>,
+    // ) -> Result<Vec<Expr>, PlundererError> {
+    //     let exclusions: HashSet<usize> = HashSet::new();
+    //     for exclusion in self.exclusions {
+    //         match exclusion {
+    //             ColumnSpec::Index(idx) => {
+    //                 exclusions.insert(idx);
+    //             }
+    //             ColumnSpec::Str(ref s) => {
+    //                 if let Some(idx) = source_headers_map.get(s) {
+    //                     exclusions.insert(*idx);
+    //                 } else {
+    //                     return Err(PlundererError::ColumnNotFoundError(s.to_string()).into());
+    //                 }
+    //             }
+    //         }
+    //     }
+
+    //     let mut exprs: Vec<Expr> = Vec::new();
+    //     match self.selections {
+    //         SelectionSpec::All { to_dummy } => {}
+    //     }
+    // }
 
     pub(super) fn read_to_lazyframe(&self) -> Result<LazyFrame, anyhow::Error> {
         // check file existence
@@ -320,7 +563,11 @@ mod file_tests {
 
         let expected_df = &*FID_AND_IID_FILE_DF;
 
-        let res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
+        let res_df = file_spec
+            .lazy_read_to_lazyframe()
+            .unwrap()
+            .collect()
+            .unwrap();
 
         assert_eq!(&res_df, expected_df);
     }
@@ -341,7 +588,11 @@ mod file_tests {
 
         let expected_df = FID_AND_IID_FILE_DF.drop_many(["Age", "Sex"]);
 
-        let res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
+        let res_df = file_spec
+            .lazy_read_to_lazyframe()
+            .unwrap()
+            .collect()
+            .unwrap();
 
         assert_eq!(res_df, expected_df);
     }
@@ -375,7 +626,11 @@ mod file_tests {
             .collect()
             .unwrap();
 
-        let res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
+        let res_df = file_spec
+            .lazy_read_to_lazyframe()
+            .unwrap()
+            .collect()
+            .unwrap();
 
         assert_eq!(res_df, expected_df);
     }
@@ -417,7 +672,11 @@ mod file_tests {
             .collect()
             .unwrap();
 
-        let res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
+        let res_df = file_spec
+            .lazy_read_to_lazyframe()
+            .unwrap()
+            .collect()
+            .unwrap();
 
         assert_eq!(res_df, expected_df);
     }
@@ -458,7 +717,11 @@ mod file_tests {
             exclusions: Vec::new(),
         };
 
-        let res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
+        let res_df = file_spec
+            .lazy_read_to_lazyframe()
+            .unwrap()
+            .collect()
+            .unwrap();
 
         let expected_df = concat_df_horizontal(
             &[
