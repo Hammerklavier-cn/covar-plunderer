@@ -2,25 +2,18 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use anyhow::{Context, anyhow};
-use polars::error::PolarsResult;
 use polars::frame::DataFrame;
 use polars::functions::concat_df_horizontal;
+#[allow(unused_imports)]
+use polars::prelude::col;
 use polars::prelude::{
-    Column, DataFrameOps, Expr, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, PlPath,
-    ToDummies, col, nth,
+    DataFrameOps, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, PlPath, ToDummies,
 };
 
 use crate::parser::Parser;
 
 use super::errors::PlundererError;
 use super::parser::{Lexer, Token};
-
-pub struct CovarLazyFrame {
-    pub(super) lazy_frame: LazyFrame,
-    pub(super) fid_col: Option<String>,
-    pub(super) iid_col: String,
-}
-
 #[derive(Debug, PartialEq)]
 pub(crate) struct FileSpec {
     pub(super) file_path: String,
