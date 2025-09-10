@@ -216,7 +216,9 @@ impl FileSpec {
                     log::debug!("Select column {:?}", select_col);
                     match &select_col.spec {
                         ColumnSpec::Index(idx) => {
+                            log::debug!("Select column index {idx}");
                             if exclusions_set.contains(&idx) {
+                                log::debug!("Exclusion set contains {idx}. It will be excluded.");
                                 continue;
                             } else {
                                 let exprs = match select_col.alias {
@@ -225,7 +227,7 @@ impl FileSpec {
                                 };
                                 let this_col_lf = source_lf.clone().select(exprs);
                                 if select_col.to_dummy {
-                                    log::debug!("Convert this column to dummy");
+                                    log::debug!("Converting column index {idx} to dummy...");
                                     covar_dfs.push(
                                         this_col_lf
                                             .collect()
@@ -247,7 +249,11 @@ impl FileSpec {
                                 })
                                 .unwrap()
                                 .clone();
+                            log::debug!("Select column idx {idx}, header {s}");
                             if exclusions_set.contains(&idx) {
+                                log::debug!(
+                                    "Exclusion set contains idx {idx}. It will be excluded."
+                                );
                                 continue;
                             } else {
                                 let exprs = match select_col.alias {
@@ -256,7 +262,7 @@ impl FileSpec {
                                 };
                                 let this_col_lf = source_lf.clone().select(exprs);
                                 if select_col.to_dummy {
-                                    log::debug!("Convert this column to dummy");
+                                    log::debug!("Converting column {s}, index {idx} to dummy");
                                     covar_dfs.push(
                                         this_col_lf
                                             .collect()
@@ -277,6 +283,7 @@ impl FileSpec {
             }
         };
 
+        log::debug!("Select FID column");
         let fid_lf = match fid_col_idx {
             Some(idx) => source_lf
                 .clone()
@@ -285,12 +292,15 @@ impl FileSpec {
                 .clone()
                 .select([nth(iid_col_idx as i64).as_expr().alias("FID")]),
         };
+        log::debug!("Select IID column");
         let iid_lf = source_lf
             .clone()
             .select([nth(iid_col_idx as i64).as_expr().alias("IID")]);
 
+        log::debug!("Concatenating FID, IID, and covariate dataframes...");
         let res = concat_lf_horizontal(&[fid_lf, iid_lf, covar_only_lf], UnionArgs::default())?;
 
+        log::debug!("LazyFrame from {} is returned", path.display());
         Ok(res)
         // bail!("Not implemented!")
     }
