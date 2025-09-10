@@ -24,4 +24,7 @@ pub enum PlundererError {
 
     #[error("Column not found: {0}")]
     ColumnNotFoundError(String),
+
+    #[error("Column index out of bound: {idx} > {bound}")]
+    ColumnIndexOutOfBoundsError { idx: usize, bound: usize },
 }
