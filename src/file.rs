@@ -1,17 +1,14 @@
 use std::collections::{HashMap, HashSet};
-use std::fs::File;
-use std::io::BufRead;
-use std::path::{Path, PathBuf};
-use std::str::FromStr;
+use std::path::Path;
 
-use anyhow::{Context, anyhow, bail};
+use anyhow::{Context, anyhow};
 use polars::frame::DataFrame;
 use polars::functions::concat_df_horizontal;
 #[allow(unused_imports)]
 use polars::prelude::col;
 use polars::prelude::{
-    DataFrameOps, Expr, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, NullValues, PlPath,
-    PlSmallStr, ToDummies, UnionArgs, concat_lf_horizontal, nth,
+    DataFrameOps, IntoLazy, LazyCsvReader, LazyFileListReader, LazyFrame, NullValues, PlPath,
+    ToDummies, UnionArgs, concat_lf_horizontal, nth,
 };
 
 use crate::parser::Parser;
