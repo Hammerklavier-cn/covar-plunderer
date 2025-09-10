@@ -198,7 +198,7 @@ impl FileSpec {
                     log::debug!("Converting all columns to dummy variables");
                     lf = lf
                         .collect()
-                        .unwrap()
+                        .with_context(|| anyhow!("Failed to collect data"))?
                         .to_dummies(Some("_"), true, false)
                         .with_context(|| {
                             anyhow!("Failed to convert all columns to dummy variables.")
@@ -228,9 +228,11 @@ impl FileSpec {
                                     covar_dfs.push(
                                         this_col_lf
                                             .collect()
-                                            .unwrap()
+                                            .with_context(|| {
+                                                anyhow!("Failed to collect lazyframe for index {idx}")
+                                            })?
                                             .to_dummies(Some("_"), true, false)
-                                            .unwrap()
+                                            .with_context(|| anyhow!("Failed to convert all covariant columns to dummy variables!"))?
                                             .lazy(),
                                     );
                                 } else {
@@ -243,8 +245,7 @@ impl FileSpec {
                                 .get(s)
                                 .with_context(|| {
                                     anyhow!("Failed to get {s} from {source_headers_map:?}")
-                                })
-                                .unwrap()
+                                })?
                                 .clone();
                             log::debug!("Select column idx {idx}, header {s}");
                             if exclusions_set.contains(&idx) {
@@ -263,9 +264,13 @@ impl FileSpec {
                                     covar_dfs.push(
                                         this_col_lf
                                             .collect()
-                                            .unwrap()
+                                            .with_context(|| {
+                                                anyhow!("Failed to collect data for column {s}, index {idx}")
+                                            })?
                                             .to_dummies(Some("_"), true, false)
-                                            .unwrap()
+                                            .with_context(|| {
+                                                anyhow!("Failed to convert column {s} to dummy")
+                                            })?
                                             .lazy(),
                                     );
                                 } else {
