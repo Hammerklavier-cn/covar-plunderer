@@ -82,7 +82,7 @@ impl FileSpec {
             return Err(PlundererError::FileNotFoundError(self.file_path.clone()).into());
         }
 
-        // Read the first line of the file to get the header
+        // // Read the first line of the file to get the header
         // let mut file_reader = File::open(path)
         //     .with_context(|| anyhow!("Failed to create a reader for {}", path.display()))?;
 
@@ -302,34 +302,7 @@ impl FileSpec {
 
         log::debug!("LazyFrame from {} is returned", path.display());
         Ok(res)
-        // bail!("Not implemented!")
     }
-
-    // fn selections_to_exprs(
-    //     &self,
-    //     source_headers_map: &HashMap<String, usize>,
-    // ) -> Result<Vec<Expr>, PlundererError> {
-    //     let exclusions: HashSet<usize> = HashSet::new();
-    //     for exclusion in self.exclusions {
-    //         match exclusion {
-    //             ColumnSpec::Index(idx) => {
-    //                 exclusions.insert(idx);
-    //             }
-    //             ColumnSpec::Str(ref s) => {
-    //                 if let Some(idx) = source_headers_map.get(s) {
-    //                     exclusions.insert(*idx);
-    //                 } else {
-    //                     return Err(PlundererError::ColumnNotFoundError(s.to_string()).into());
-    //                 }
-    //             }
-    //         }
-    //     }
-
-    //     let mut exprs: Vec<Expr> = Vec::new();
-    //     match self.selections {
-    //         SelectionSpec::All { to_dummy } => {}
-    //     }
-    // }
 
     pub(super) fn read_to_lazyframe(&self) -> Result<LazyFrame, anyhow::Error> {
         // check file existence
