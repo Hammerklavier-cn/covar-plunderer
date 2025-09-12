@@ -144,7 +144,7 @@ impl<'a> Lexer<'a> {
         let mut tokens: Vec<Token> = Vec::new();
         while let Some(ch) = self.current {
             match ch {
-                ' ' | '\t' => {
+                ' ' | '\t' | '\n' => {
                     self.advance();
                 }
                 ';' => {
