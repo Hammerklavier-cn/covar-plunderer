@@ -27,4 +27,7 @@ pub enum PlundererError {
 
     #[error("Column index out of bound: {idx} > {bound}")]
     ColumnIndexOutOfBoundsError { idx: usize, bound: usize },
+
+    #[error("Cannot designate column header while the file has no header line!")]
+    ColumnHeaderDesignationError,
 }

@@ -162,6 +162,9 @@ impl FileSpec {
                     exclusions_set.insert(*idx);
                 }
                 ColumnSpec::Str(s) => {
+                    if !self.has_header {
+                        return Err(PlundererError::ColumnHeaderDesignationError.into());
+                    }
                     if let Some(idx) = source_headers_map.get(s) {
                         exclusions_set.insert(*idx);
                     } else {
@@ -241,6 +244,9 @@ impl FileSpec {
                             }
                         }
                         ColumnSpec::Str(s) => {
+                            if !self.has_header {
+                                return Err(PlundererError::ColumnHeaderDesignationError.into());
+                            }
                             let idx = source_headers_map
                                 .get(s)
                                 .with_context(|| {
@@ -256,7 +262,17 @@ impl FileSpec {
                             } else {
                                 let exprs = match select_col.alias {
                                     Some(ref alias) => [nth(idx as i64).as_expr().alias(alias)],
-                                    None => [nth(idx as i64).as_expr()],
+                                    None => {
+                                        if !self.has_header {
+                                            [nth(idx as i64).as_expr().alias(format!(
+                                                "{}_{}",
+                                                path.file_name().unwrap().to_str().unwrap(),
+                                                idx
+                                            ))]
+                                        } else {
+                                            [nth(idx as i64).as_expr()]
+                                        }
+                                    }
                                 };
                                 let this_col_lf = source_lf.clone().select(exprs);
                                 if select_col.to_dummy {
