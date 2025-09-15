@@ -58,16 +58,19 @@ pub(crate) enum ColumnSpec {
 }
 
 impl FileSpec {
+    /// Generate AST from tokens.
     #[inline]
     fn from_tokens(tokens: &[Token]) -> Result<Self, PlundererError> {
         Parser::new(tokens).parse_file_spec()
     }
 
+    /// Generate AST from string.
     pub(super) fn from_str<T: AsRef<str>>(s: T) -> Result<Self, PlundererError> {
         let tokens = Lexer::new(s.as_ref()).tokenize();
         Self::from_tokens(&tokens)
     }
 
+    /// Read the file and return the corresponding LazyFrame.
     pub(super) fn lazy_read_to_lazyframe(&self) -> Result<LazyFrame, anyhow::Error> {
         // check file existence
         let path = Path::new(&self.file_path);
@@ -322,6 +325,11 @@ impl FileSpec {
         Ok(res)
     }
 
+    /// This method is deprecated. It doesn't utilize the LazyFrame API. Use
+    /// `lazy_read_to_lazyframe` instead.
+    #[deprecated(since = "0.1.1", note = "Use `lazy_read_to_lazyframe` instead.")]
+    #[warn(deprecated)]
+    #[allow(dead_code)]
     pub(super) fn read_to_lazyframe(&self) -> Result<LazyFrame, anyhow::Error> {
         // check file existence
         let path = Path::new(&self.file_path);

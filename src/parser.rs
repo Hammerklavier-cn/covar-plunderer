@@ -35,6 +35,7 @@ pub(crate) struct Lexer<'a> {
 impl<'a> Lexer<'a> {
     const SEP_CHARS: &'static [char] = &[';', ':', '#', '\t'];
 
+    /// Creates a new lexer instance.
     pub(super) fn new(input: &'a str) -> Self {
         let mut lexer = Lexer {
             chars: input.chars(),
@@ -140,11 +141,12 @@ impl<'a> Lexer<'a> {
         s
     }
 
+    /// Tokenizes the input string into a vector of tokens.
     pub(crate) fn tokenize(&mut self) -> Vec<Token> {
         let mut tokens: Vec<Token> = Vec::new();
         while let Some(ch) = self.current {
             match ch {
-                ' ' | '\t' => {
+                ' ' | '\t' | '\n' => {
                     self.advance();
                 }
                 ';' => {
@@ -300,6 +302,8 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Returns the content if current token is a string. If the token is
+    /// a uint, it is converted to a string.
     fn expect_string(&self) -> Result<String, PlundererError> {
         match self.current() {
             Some(Token::Str(value)) => Ok(value.clone()),
@@ -314,6 +318,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Returns the content if current token is a uint.
     fn expect_uint(&self) -> Result<usize, PlundererError> {
         match self.current() {
             Some(Token::Uint(value)) => Ok(*value),
