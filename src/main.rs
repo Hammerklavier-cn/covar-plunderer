@@ -27,6 +27,9 @@ fn main() -> anyhow::Result<()> {
             }
         }
     }
+    unsafe {
+        std::env::set_var("RUST_LIB_BACKTRACE", "1");
+    }
     env_logger::init();
 
     log::debug!("Arguments:\n{:#?}", args);
