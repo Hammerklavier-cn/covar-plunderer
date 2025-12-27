@@ -357,24 +357,24 @@ impl FileSpec {
             .map(|(i, &header)| (header.to_string(), i))
             .collect();
 
-        let fid_col_header: Option<String>;
-        let iid_col_header: String;
+        // let fid_col_header: Option<String>;
+        // let iid_col_header: String;
         let fid_col_idx: Option<usize>;
         let iid_col_idx: usize;
         let mut exclude_indices: HashSet<usize> = HashSet::new();
 
         match self.fid_spec {
             FidSpec::Missing => {
-                fid_col_header = None;
+                // fid_col_header = None;
                 fid_col_idx = None;
             }
             FidSpec::Index(idx) => {
-                fid_col_header = Some(source_headers[idx].to_string());
+                // fid_col_header = Some(source_headers[idx].to_string());
                 fid_col_idx = Some(idx);
             }
             FidSpec::Str(ref s) => {
                 if let Some(idx) = source_headers_map.get(s) {
-                    fid_col_header = Some(s.to_string());
+                    // fid_col_header = Some(s.to_string());
                     fid_col_idx = Some(*idx);
                 } else {
                     return Err(PlundererError::ColumnNotFoundError(s.to_string()).into());
@@ -383,12 +383,12 @@ impl FileSpec {
         };
         match self.iid_spec {
             IidSpec::Index(idx) => {
-                iid_col_header = source_headers[idx].to_string();
+                // iid_col_header = source_headers[idx].to_string();
                 iid_col_idx = idx;
             }
             IidSpec::Str(ref s) => {
                 if let Some(idx) = source_headers_map.get(s) {
-                    iid_col_header = s.to_string();
+                    // iid_col_header = s.to_string();
                     iid_col_idx = *idx;
                 } else {
                     return Err(PlundererError::ColumnNotFoundError(s.to_string()).into());
@@ -695,7 +695,11 @@ mod file_tests {
             exclusions: Vec::new(),
         };
 
-        let _res_df = file_spec.read_to_lazyframe().unwrap().collect().unwrap();
+        let _res_df = file_spec
+            .lazy_read_to_lazyframe()
+            .unwrap()
+            .collect()
+            .unwrap();
     }
 
     #[test]
